@@ -1,1 +1,6 @@
 .env
+*.db
+*.db-shm
+*.db-wal
+/nasmon
+dsm-dump*.json

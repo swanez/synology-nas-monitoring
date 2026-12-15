@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS monitor</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/plex-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/chakra-petch-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="chrome">
+  <header class="masthead">
+    <div class="ident">
+      <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="3" y="4" width="22" height="5.5" rx="1.5"/>
+        <rect x="3" y="11.25" width="22" height="5.5" rx="1.5"/>
+        <rect x="3" y="18.5" width="22" height="5.5" rx="1.5"/>
+        <circle class="mark-led" cx="20.5" cy="6.75" r="1.3"/>
+        <circle class="mark-led" cx="20.5" cy="14" r="1.3"/>
+        <circle class="mark-led" cx="20.5" cy="21.25" r="1.3"/>
+      </svg>
+      <h1 id="title">NAS monitor</h1>
+      <span id="model" class="tag"></span>
+      <span id="dsm" class="tag"></span>
+    </div>
+    <div id="overall" class="verdict" role="status" aria-live="polite"></div>
+    <span id="updated" class="meta"></span>
+  </header>
+  <nav class="tabbar" aria-label="Sections">
+    <div id="tabs" class="tabs" role="tablist"></div>
+    <div id="range-box" class="range">
+      <span class="meta" id="range-label">Range</span>
+      <div id="ranges" class="segmented" role="radiogroup" aria-labelledby="range-label"></div>
+    </div>
+  </nav>
+</div>
+
+<main>
+  <div id="notice"></div>
+
+  <section id="panel-overview" class="panel" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
+    <div class="ov-top">
+      <section class="card">
+        <h2>System</h2>
+        <dl id="system" class="facts"></dl>
+      </section>
+      <section class="card">
+        <h2>Health</h2>
+        <ul id="health" class="health"></ul>
+      </section>
+    </div>
+    <div id="tiles" class="tiles"></div>
+    <div class="ov-bottom">
+      <section class="chassis" aria-labelledby="bays-title">
+        <div class="chassis-head">
+          <h2 id="bays-title">Drive bays</h2>
+          <span id="bays-sub" class="meta"></span>
+          <span id="power" class="power"></span>
+        </div>
+        <div id="bays"></div>
+      </section>
+      <section class="card">
+        <h2>Data sources</h2>
+        <ul id="sources" class="sources"></ul>
+      </section>
+    </div>
+  </section>
+
+  <section id="panel-performance" class="panel" role="tabpanel" aria-labelledby="tab-performance" tabindex="-1" hidden>
+    <div class="panel-head">
+      <div><h2>Performance</h2><p id="perf-summary"></p></div>
+      <div class="actions"><button type="button" class="ghost" data-collapse-all="panel-performance">Collapse all</button></div>
+    </div>
+    <div id="perf-groups" class="panel"></div>
+  </section>
+
+  <section id="panel-storage" class="panel" role="tabpanel" aria-labelledby="tab-storage" tabindex="-1" hidden>
+    <div class="panel-head">
+      <div><h2>Storage</h2><p><span id="storage-summary"></span> <span id="drives-summary"></span></p></div>
+      <div class="actions"><button type="button" class="ghost" data-collapse-all="panel-storage">Collapse all</button></div>
+    </div>
+    <div class="group" id="volumes-group">
+      <div class="group-head"><h3>Volumes</h3><span class="meta">Space used, and how fast it grows</span><span id="vol-count" class="count"></span></div>
+      <div id="volumes" class="grid"></div>
+    </div>
+    <div class="group" id="pools-group">
+      <div class="group-head"><h3>Storage pools</h3><span class="meta">RAID groups and the drives in them</span><span id="pool-count" class="count"></span></div>
+      <div id="pools" class="grid"></div>
+    </div>
+    <div class="group" id="drives-group">
+      <div class="group-head"><h3>Drives</h3><span class="meta">Health, identity and live activity per drive</span><span id="disk-count" class="count"></span></div>
+      <div class="card table-card"><div class="table-wrap"><table id="disks"></table></div></div>
+    </div>
+    <div class="group" id="temperatures-group">
+      <div class="group-head"><h3>Temperatures</h3><span class="meta">System and drive temperatures over time</span></div>
+      <div id="drive-charts" class="grid"></div>
+    </div>
+  </section>
+
+  <section id="panel-containers" class="panel" role="tabpanel" aria-labelledby="tab-containers" tabindex="-1" hidden>
+    <div class="panel-head">
+      <div><h2>Containers</h2><p id="containers-summary"></p></div>
+    </div>
+    <div id="container-stats" class="stat-row"></div>
+    <div class="card table-card"><div class="table-wrap"><table id="containers"></table></div></div>
+  </section>
+</main>
+</body>
+</html>
