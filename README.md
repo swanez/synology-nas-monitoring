@@ -1,6 +1,6 @@
 # Synology NAS Monitoring
 
-**nasmon** is a monitoring web app for a Synology NAS. It runs as a single Docker container on the NAS and shows system health, storage, drives, performance and containers in your browser, with 30 days of history.
+**nasmon** is a monitoring web app for Synology NAS, written in Go and backed by SQLite. It runs as a single Docker container on the NAS and shows system health, storage, drives, performance and containers in your browser, with 30 days of history.
 
 ![The nasmon Overview tab: system facts, health, key numbers, drive bays and data sources](images/nas-monitoring.png)
 
