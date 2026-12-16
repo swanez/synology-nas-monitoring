@@ -338,9 +338,8 @@ function sparkline(points, { zero = true, max } = {}) {
   return svg;
 }
 
-// fill (0-100) draws a lit edge along the top of the tile, proportional to the value.
-function tile({ label, value, sub, tab, points, opts, desc, fill }) {
-  const a = el('a', { class: `tile${fill != null ? ' filled' : ''}`, href: `#${tab}`, style: fill != null ? `--fill: ${Math.min(100, Math.max(0, fill)).toFixed(1)}%` : '' },
+function tile({ label, value, sub, tab, points, opts, desc }) {
+  const a = el('a', { class: 'tile', href: `#${tab}` },
     el('span', { class: 'label', text: label }),
     el('span', { class: 'value', text: value }),
     el('span', { class: 'sub', text: sub || '' }),
@@ -348,6 +347,63 @@ function tile({ label, value, sub, tab, points, opts, desc, fill }) {
   if (desc) a.setAttribute('title', desc);
   return a;
 }
+
+/* A 270° instrument dial: ticks every 5%, the arc lit up to the current value,
+   and an optional notch at the last hour's peak. */
+const GAUGE_SWEEP = 270;
+function gaugePoint(p, r) {
+  const a = (-GAUGE_SWEEP / 2 + GAUGE_SWEEP * p / 100) * Math.PI / 180;
+  return [50 + r * Math.sin(a), 50 - r * Math.cos(a)];
+}
+function gaugeDial(value, peak) {
+  const clamp = v => Math.min(100, Math.max(0, v));
+  const R = 38;
+  const [x0, y0] = gaugePoint(0, R), [x1, y1] = gaugePoint(100, R);
+  const arc = `M${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 1 1 ${x1.toFixed(2)},${y1.toFixed(2)}`;
+  const svg = svgEl('svg', { class: 'dial', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+  const ticks = [];
+  for (let p = 0; p <= 100; p += 5) {
+    const major = p % 25 === 0;
+    const [ax, ay] = gaugePoint(p, major ? 44 : 45.5), [bx, by] = gaugePoint(p, 48.5);
+    ticks.push(`M${ax.toFixed(2)},${ay.toFixed(2)} L${bx.toFixed(2)},${by.toFixed(2)}`);
+  }
+  svg.append(
+    svgEl('path', { class: 'ticks', d: ticks.join(' ') }),
+    svgEl('path', { class: 'track', d: arc, pathLength: '100' }));
+  if (value != null) {
+    const v = clamp(value);
+    svg.append(svgEl('path', { class: 'level', d: arc, pathLength: '100', 'stroke-dasharray': `${v.toFixed(2)} 100` }));
+    if (v > 0.5) {
+      const [ex, ey] = gaugePoint(v, R);
+      svg.append(svgEl('circle', { class: 'tip', cx: ex.toFixed(2), cy: ey.toFixed(2), r: '2.2' }));
+    }
+  }
+  if (peak != null) {
+    const [ax, ay] = gaugePoint(clamp(peak), R - 6.5), [bx, by] = gaugePoint(clamp(peak), R + 6.5);
+    svg.append(svgEl('path', { class: 'peak', d: `M${ax.toFixed(2)},${ay.toFixed(2)} L${bx.toFixed(2)},${by.toFixed(2)}` }));
+  }
+  return svg;
+}
+
+// value and peak are percentages (0-100); null means no reading yet.
+function gaugeTile({ label, value, sub, sub2, tab, peak, desc }) {
+  // The inner wrapper is what the narrow-tile container query restyles.
+  const a = el('a', { class: 'tile gauge', href: `#${tab}` }, el('span', { class: 'gauge-body' },
+    el('span', { class: 'dial-wrap' },
+      gaugeDial(value, peak),
+      el('span', { class: 'value' },
+        value != null ? nf1.format(value) : '–',
+        value != null ? el('span', { class: 'unit', text: '%' }) : null)),
+    el('span', { class: 'gauge-text' },
+      el('span', { class: 'label', text: label }),
+      el('span', { class: 'sub', text: sub || '' }),
+      sub2 ? el('span', { class: 'sub dim', text: sub2 }) : null)));
+  if (desc) a.setAttribute('title', desc);
+  return a;
+}
+
+// Highest point of a series, as a percentage of full (cpu.busy is already a percentage).
+const peakOf = (points, full = 100) => points?.length ? 100 * Math.max(...points.map(p => p[1])) / full : null;
 
 function renderTiles() {
   const memT = status.host.memTotal;
@@ -357,13 +413,22 @@ function renderTiles() {
   const vol = volumes().find(v => v.totalBytes > 0);
   const d = spark.data;
   const netPts = sumPoints(ifaces().map(i => d[`net.${i}.rx_bps`] || []));
-  const tiles = [
-    { label: 'CPU', tab: 'performance', value: cur('cpu.busy') != null ? pct(cur('cpu.busy')) : '–',
+  const cpuPeak = peakOf(d['cpu.busy']), memPeak = memT ? peakOf(d['mem.used'], memT) : null;
+  const peakText = p => p != null ? `1 h peak ${pct(p)}` : '';
+  // The capacity gauges sit together, then the trend tiles.
+  const gauges = [
+    { label: 'CPU', tab: 'performance', value: cur('cpu.busy'), peak: cpuPeak,
       sub: cur('load.1') != null ? `Load ${num(cur('load.1'))}, ${num(cur('load.5'))}, ${num(cur('load.15'))}` : '',
-      points: d['cpu.busy'], opts: { max: 100 }, desc: 'Line: CPU busy over the last hour', fill: cur('cpu.busy') },
-    { label: 'Memory', tab: 'performance', value: used != null && memT ? pct(100 * used / memT) : '–',
-      sub: used != null ? `${bytes(used)} of ${bytes(memT)}` : '',
-      points: d['mem.used'], opts: { max: memT }, desc: 'Line: memory used over the last hour', fill: used != null && memT ? 100 * used / memT : null },
+      sub2: peakText(cpuPeak), desc: 'CPU busy now; the notch marks the peak of the last hour' },
+    { label: 'Memory', tab: 'performance', value: used != null && memT ? 100 * used / memT : null, peak: memPeak,
+      sub: used != null ? `${bytes(used)} of ${bytes(memT)}` : '', sub2: peakText(memPeak),
+      desc: 'Memory used now (total minus available); the notch marks the peak of the last hour' },
+  ];
+  if (vol) {
+    gauges.push({ label: `${vol.name} used`, tab: 'volumes', value: 100 * vol.usedBytes / vol.totalBytes,
+      sub: `${bytes(vol.totalBytes - vol.usedBytes)} free`, sub2: `of ${bytes(vol.totalBytes)}`, desc: 'Space used on the volume' });
+  }
+  const tiles = [
     { label: 'Network in', tab: 'performance', value: bitRate(netTotal('rx')), sub: `Out ${bitRate(netTotal('tx'))}`,
       points: netPts, desc: 'Line: incoming traffic over the last hour' },
   ];
@@ -371,19 +436,13 @@ function renderTiles() {
     tiles.push({ label: 'System temperature', tab: 'temperatures', value: temp(sysT), sub: hottest ? `Hottest drive ${temp(hottest)}` : '',
       points: d['sys.temp'], opts: { zero: false }, desc: 'Line: system temperature over the last hour' });
   }
-  if (vol) {
-    tiles.push({ label: `${vol.name} used`, tab: 'volumes', value: pct(100 * vol.usedBytes / vol.totalBytes),
-      sub: `${bytes(vol.totalBytes - vol.usedBytes)} free`, points: d[`vol.${vol.id}.used`], opts: { max: vol.totalBytes },
-      desc: 'Line: space used over the last hour', fill: 100 * vol.usedBytes / vol.totalBytes });
-  }
-  $('tiles').replaceChildren(...tiles.map(tile));
+  $('tiles').replaceChildren(...gauges.map(gaugeTile), ...tiles.map(tile));
 }
 
 async function loadSparks(force = false) {
   if (!status || activeTab !== 'overview') return;
   if (!force && Date.now() - spark.at < SPARK_REFRESH) { renderTiles(); return; }
-  const vol = volumes().find(v => v.totalBytes > 0);
-  const keys = ['cpu.busy', 'mem.used', 'sys.temp', ...ifaces().map(i => `net.${i}.rx_bps`), ...(vol ? [`vol.${vol.id}.used`] : [])];
+  const keys = ['cpu.busy', 'mem.used', 'sys.temp', ...ifaces().map(i => `net.${i}.rx_bps`)];
   try {
     const r = await fetch(`api/series?${new URLSearchParams({ range: '1h', keys: keys.join(',') })}`);
     if (r.ok) spark = { at: Date.now(), data: (await r.json()).series };
